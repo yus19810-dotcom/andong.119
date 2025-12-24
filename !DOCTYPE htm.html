@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>안동소방서 상황관리시스템</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { font-family: 'Malgun Gothic', sans-serif; font-size: 13px; }
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; }
+        @keyframes pulse-red { 0%, 100% { border-color: #ef4444; } 50% { border-color: transparent; } }
+        .alert-border { border: 2px solid #ef4444; animation: pulse-red 1s infinite; }
+        .glass-tag { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); }
+    </style>
+</head>
+<body class="bg-slate-100 h-screen flex flex-col overflow-hidden">
+
+    <div id="login-section" class="fixed inset-0 bg-slate-900 z-[2000] flex items-center justify-center">
+        <div class="bg-white p-8 rounded-2xl w-80 shadow-2xl text-center">
+            <h2 class="text-xl font-black mb-4">상황관리시스템에 오신 것을 환영합니다.</h2>
+            <input type="text" id="login-id" placeholder="사번 (ID)" class="w-full p-3 border mb-2 rounded-lg">
+            <input type="password" id="login-pw" placeholder="비밀번호 (PW)" class="w-full p-3 border mb-4 rounded-lg">
+            <button onclick="handleLogin()" class="w-full bg-red-600 text-white py-3 rounded-lg font-bold hover:bg-red-700">로그인</button>
+        </div>
+    </div>
+
+    <nav class="bg-slate-900 text-white h-14 flex items-center justify-between px-6 shadow-2xl z-10">
+        <div class="flex items-center gap-6">
+            <h1 class="font-black text-red-500 tracking-tighter text-xl">안동소방서 상황관리시스템</h1>
+            <div id="operator-badge" class="hidden glass-tag px-3 py-1.5 rounded-full flex items-center gap-2 text-xs">
+                <span class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span>
+                <span id="op-info" class="font-black text-white"></span>
+            </div>
+        </div>
+        <div id="clock" class="font-mono text-yellow-400 font-bold text-lg"></div>
+    </nav>
+
+    <div class="flex-1 flex overflow-hidden">
+        <div class="w-[420px] bg-white border-r p-4 overflow-y-auto custom-scroll shadow-inner">
+            <h2 class="font-black mb-4 border-b pb-2 text-red-600 flex items-center gap-2"><i class="fas fa-plus-circle"></i> 새 지령 작성</h2>
+            <div class="space-y-3" id="input-form">
+                <div><label class="text-[10px] font-bold">1) 긴급구조번호</label><input id="in-1" class="w-full border p-2 rounded"></div>
+                <div><label class="text-[10px] font-bold">2) 무선호출</label><input id="in-2" class="w-full border p-2 rounded"></div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div><label class="text-[10px] font-bold">3) 신고일시</label><input type="datetime-local" id="in-3" class="w-full border p-1 rounded"></div>
+                    <div><label class="text-[10px] font-bold">4) 지령일시</label><input type="datetime-local" id="in-4" class="w-full border p-1 rounded"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div><label class="text-[10px] font-bold">5) 종별</label><select id="in-5-1" class="w-full border p-2 rounded"><option>진압대</option><option>구조대</option><option selected>구급대</option></select></div>
+                    <div><label class="text-[10px] font-bold">규모</label><input id="in-5-2" class="w-full border p-2 rounded" value="작성"></div>
+                </div>
+                <div><label class="text-[10px] font-bold">6) 접수자명</label><input id="in-6" class="w-full border p-2 rounded"></div>
+                <div><label class="text-[10px] font-bold">7) 분류</label><input id="in-7" class="w-full border p-2 rounded" value="구급외"></div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div><label class="text-[10px] font-bold">8) 신고자아이디</label><input id="in-8" class="w-full border p-2 rounded"></div>
+                    <div><label class="text-[10px] font-bold">9) 주소유형</label><input id="in-9" class="w-full border p-2 rounded"></div>
+                </div>
+                <div><label class="text-[10px] font-bold">10) 채널</label><input id="in-10" class="w-full border p-2 rounded"></div>
+                <div><label class="text-[10px] font-bold text-red-600">11) 긴급신고위치 (필수)</label><input id="in-11" class="w-full border-2 border-red-200 p-2 rounded font-black bg-red-50"></div>
+                <div><label class="text-[10px] font-bold text-blue-600">12) 지시사항</label><textarea id="in-12" class="w-full border p-2 rounded h-12"></textarea></div>
+                <div><label class="text-[10px] font-bold">13) 신고내용</label><textarea id="in-13" class="w-full border p-2 rounded h-16 text-xs"></textarea></div>
+                <button onclick="dispatchNow()" class="w-full bg-red-600 text-white py-3 rounded-xl font-black text-lg">지령하기</button>
+            </div>
+        </div>
+
+        <div class="flex-1 p-4 overflow-y-auto custom-scroll bg-slate-50">
+            <h3 class="font-black text-slate-700 mb-4 flex justify-between px-2">실시간 지령현황 <span id="count" class="text-xs bg-slate-200 px-3 py-1 rounded-full font-bold">0건</span></h3>
+            <div id="dispatch-list" class="space-y-3"></div>
+        </div>
+    </div>
+
+    <div id="admin-modal" class="fixed inset-0 bg-black/80 hidden z-[3000] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-[750px] overflow-hidden shadow-2xl border-4 border-slate-800">
+            <div class="bg-slate-900 text-white p-4 flex justify-between items-center font-black">
+                <span><i class="fas fa-file-medical mr-2"></i>INCIDENT DETAIL REPORT</span>
+                <button onclick="closeAdminModal()" class="text-2xl hover:text-red-500">&times;</button>
+            </div>
+            
+            <div id="admin-detail-content" class="p-6 grid grid-cols-2 gap-3 max-h-[70vh] overflow-y-auto custom-scroll">
+                </div>
+
+            <div id="support-confirm-area" class="hidden px-6 py-4 bg-orange-100 border-t-2 border-orange-300 flex justify-between items-center">
+                <div class="text-orange-800 font-black animate-pulse">
+                    <i class="fas fa-exclamation-triangle mr-2"></i>[<span id="support-type-display"></span>] 지원요청
+                </div>
+                <button onclick="confirmSupportRequest()" class="bg-orange-600 text-white px-5 py-2 rounded-lg font-black shadow-md hover:bg-orange-700">지원 요청 확인</button>
+            </div>
+
+            <div class="p-4 bg-slate-100 border-t flex gap-2">
+                <div id="action-buttons" class="flex-1 flex gap-2"></div>
+                <button onclick="closeAdminModal()" class="px-6 bg-slate-700 text-white rounded-xl font-bold">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedId = null;
+
+        // [원본 유지] 로그인
+        function handleLogin() {
+            const id = document.getElementById('login-id').value.trim();
+            const pw = document.getElementById('login-pw').value.trim();
+            const users = JSON.parse(localStorage.getItem('users') || '[]');
+            const foundUser = users.find(u => String(u.id) === id && String(u.pw) === pw);
+            if(id === 'admin' && pw === '119') {
+                document.getElementById('login-section').classList.add('hidden');
+                document.getElementById('in-6').value = "최고관리자";
+                showOpBadge("최고관리자", "SYSTEM");
+                startSystem();
+            } else if(foundUser) {
+                document.getElementById('login-section').classList.add('hidden');
+                document.getElementById('in-6').value = foundUser.name;
+                showOpBadge(foundUser.name, foundUser.id);
+                startSystem();
+            } else { alert("로그인 정보가 올바르지 않습니다."); }
+        }
+
+        function showOpBadge(name, id) {
+            document.getElementById('operator-badge').classList.remove('hidden');
+            document.getElementById('op-info').innerText = `접속요원: ${name}(${id}), 오늘도 고생하세요!`;
+        }
+
+        function startSystem() { refresh(); setInterval(refresh, 2000); setInterval(() => { document.getElementById('clock').innerText = new Date().toLocaleTimeString(); }, 1000); }
+
+        // [원본 유지] 지령 전송
+        function dispatchNow() {
+            const pos = document.getElementById('in-11').value;
+            if(!pos) return alert("위치 정보는 필수입니다.");
+            const newD = {
+                id: Date.now(), n1: document.getElementById('in-1').value || '-', n2: document.getElementById('in-2').value || '-',
+                n3: document.getElementById('in-3').value, n4: document.getElementById('in-4').value,
+                n5_1: document.getElementById('in-5-1').value, n5_2: document.getElementById('in-5-2').value,
+                n6: document.getElementById('in-6').value, n7: document.getElementById('in-7').value,
+                n8: document.getElementById('in-8').value, n9: document.getElementById('in-9').value,
+                n10: document.getElementById('in-10').value, n11: pos, n12: document.getElementById('in-12').value, n13: document.getElementById('in-13').value,
+                status: '확인대기', isConfirmed: false, supportRequested: false, supportType: '', responderName: '', responderId: '', alreadyNotified: false
+            };
+            let data = JSON.parse(localStorage.getItem('dispatches') || '[]');
+            data.push(newD);
+            localStorage.setItem('dispatches', JSON.stringify(data));
+            document.getElementById('in-11').value = ""; document.getElementById('in-12').value = ""; document.getElementById('in-13').value = "";
+            alert("지령이 성공적으로 전송되었습니다."); refresh();
+        }
+
+        function refresh() {
+            let data = JSON.parse(localStorage.getItem('dispatches') || '[]');
+            const active = data.filter(d => d.status !== '상황종료');
+            document.getElementById('count').innerText = active.length + "건";
+            
+            document.getElementById('dispatch-list').innerHTML = active.map(d => `
+                <div onclick="openAdminModal(${d.id})" class="bg-white p-4 rounded-2xl border-l-8 ${d.isConfirmed ? 'border-blue-500 shadow-md' : 'border-red-600 alert-border'} cursor-pointer mb-3">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h4 class="font-black text-lg text-slate-800">${d.n11}</h4>
+                            <div class="flex gap-2 mt-1">
+                                <span class="text-[10px] px-2 py-0.5 rounded font-black ${d.isConfirmed ? 'bg-blue-600 text-white' : 'bg-red-600 text-white'}">${d.status}</span>
+                                ${d.responderName ? `<span class="text-[11px] font-bold text-blue-600">${d.responderName}(${d.responderId})</span>` : ''}
+                                ${d.supportRequested && !d.alreadyNotified ? '<span class="bg-orange-500 text-white text-[10px] px-2 rounded font-black animate-bounce">지원요청 접수</span>' : ''}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).reverse().join('');
+            
+            if(!document.getElementById('admin-modal').classList.contains('hidden')) renderModalContent(selectedId);
+        }
+
+        function openAdminModal(id) { selectedId = id; renderModalContent(id); document.getElementById('admin-modal').classList.remove('hidden'); }
+
+        // [수정] 13개 모든 항목 상세 출력 및 비발 처리 로직
+        function renderModalContent(id) {
+            const data = JSON.parse(localStorage.getItem('dispatches') || '[]');
+            const d = data.find(x => x.id === id);
+            if(!d) return;
+
+            // 비발 확인창 노출 여부
+            const sArea = document.getElementById('support-confirm-area');
+            if(d.supportRequested && !d.alreadyNotified) {
+                sArea.classList.remove('hidden');
+                document.getElementById('support-type-display').innerText = d.supportType;
+            } else { sArea.classList.add('hidden'); }
+
+            // 13개 항목 상세 렌더링
+            document.getElementById('admin-detail-content').innerHTML = `
+                <div class="col-span-2 bg-blue-50 p-3 rounded-xl border border-blue-200 grid grid-cols-2 gap-2">
+                    <div class="text-xs font-bold text-blue-600 uppercase">현장 접속 대원</div>
+                    <div class="text-right font-black text-blue-800">${d.responderName ? d.responderName + '(' + d.responderId + ')' : '확인 대기 중'}</div>
+                </div>
+                <div class="p-2 border-b"><label class="text-[10px] font-bold text-slate-400">1. 긴급번호</label><div class="font-bold">${d.n1}</div></div>
+                <div class="p-2 border-b"><label class="text-[10px] font-bold text-slate-400">2. 무선호출</label><div class="font-bold">${d.n2}</div></div>
+                <div class="p-2 border-b"><label class="text-[10px] font-bold text-slate-400">3. 신고일시</label><div class="font-bold">${d.n3 || '-'}</div></div>
+                <div class="p-2 border-b"><label class="text-[10px] font-bold text-slate-400">4. 지령일시</label><div class="font-bold">${d.n4 || '-'}</div></div>
+                <div class="p-2 border-b"><label class="text-[10px] font-bold text-slate-400">5. 종별/규모</label><div class="font-bold">${d.n5_1} / ${d.n5_2}</div></div>
+                <div class="p-2 border-b"><label class="text-[10px] font-bold text-slate-400">6. 접수자</label><div class="font-bold">${d.n6}</div></div>
+                <div class="p-2 border-b"><label class="text-[10px] font-bold text-slate-400">7. 분류</label><div class="font-bold">${d.n7}</div></div>
+                <div class="p-2 border-b"><label class="text-[10px] font-bold text-slate-400">8. 신고자ID</label><div class="font-bold">${d.n8}</div></div>
+                <div class="p-2 border-b"><label class="text-[10px] font-bold text-slate-400">9. 주소유형</label><div class="font-bold">${d.n9}</div></div>
+                <div class="p-2 border-b"><label class="text-[10px] font-bold text-slate-400">10. 채널</label><div class="font-bold">${d.n10}</div></div>
+                <div class="col-span-2 p-3 bg-red-50 rounded-xl border border-red-100">
+                    <label class="text-[10px] font-bold text-red-600 uppercase">11. 사고 위치</label>
+                    <div class="text-xl font-black">${d.n11}</div>
+                </div>
+                <div class="col-span-2 p-3 bg-slate-800 text-white rounded-xl">
+                    <label class="text-[10px] font-bold text-slate-400 block mb-1">12. 지시사항</label>
+                    <div class="text-yellow-300 font-bold">${d.n12 || '없음'}</div>
+                </div>
+                <div class="col-span-2 p-3 bg-slate-50 rounded-xl border">
+                    <label class="text-[10px] font-bold text-slate-400 block mb-1">13. 신고내용</label>
+                    <div class="text-xs text-slate-600 leading-relaxed">${d.n13 || '내용 없음'}</div>
+                </div>
+            `;
+
+            const actionArea = document.getElementById('action-buttons');
+            if(d.status === '귀소전달') {
+                actionArea.innerHTML = `<button onclick="handleFinishProcess(${d.id})" class="w-full bg-red-600 text-white py-3 rounded-xl font-black text-xl hover:bg-red-700 shadow-lg">활동 상황 종료 (비고 기록)</button>`;
+            } else {
+                actionArea.innerHTML = `<div class="w-full text-center py-3 text-slate-400 font-bold text-xs bg-slate-200 rounded-xl italic">현장 대원이 '귀소보고' 시 종료 버튼이 활성화됩니다.</div>`;
+            }
+        }
+
+        // 비발 확인 처리
+        function confirmSupportRequest() {
+            let data = JSON.parse(localStorage.getItem('dispatches') || '[]');
+            const d = data.find(x => x.id === selectedId);
+            if(d) {
+                const now = new Date().toLocaleTimeString();
+                d.n12 = d.n12 ? d.n12 + `\n[비발확인 ${now}: ${d.supportType} 요청수용]` : `[비발확인 ${now}: ${d.supportType} 요청수용]`;
+                d.alreadyNotified = true;
+                localStorage.setItem('dispatches', JSON.stringify(data));
+                alert("지원 요청을 확인했습니다. 지시사항에 기록되었습니다.");
+                renderModalContent(selectedId);
+            }
+        }
+
+        // 상황 종료 프로세스 (Prompt 경고창 사용)
+        function handleFinishProcess(id) {
+            const data = JSON.parse(localStorage.getItem('dispatches') || '[]');
+            const d = data.find(x => x.id === id);
+            
+            // 1단계: 비고 입력 Prompt
+            const remarks = prompt("활동 비고란을 입력해주세요.", `최종상태: ${d.status}`);
+            if (remarks === null) return; // 취소 시 중단
+
+            // 2단계: 최종 종료 Confirm
+            if(confirm(`"${remarks}" 내용으로 상황을 종료하시겠습니까?`)) {
+                let archives = JSON.parse(localStorage.getItem('archives') || '[]');
+                archives.push({ 
+                    finishedAt: new Date().toLocaleString(), 
+                    loc: d.n11, 
+                    remarks: remarks, 
+                    responder: `${d.responderName}(${d.responderId})` 
+                });
+                localStorage.setItem('archives', JSON.stringify(archives));
+
+                const updatedData = data.map(x => x.id === id ? {...x, status: '상황종료'} : x);
+                localStorage.setItem('dispatches', JSON.stringify(updatedData));
+                
+                alert("상황이 안전하게 종료되었습니다.");
+                closeAdminModal();
+                refresh();
+            }
+        }
+
+        function closeAdminModal() { document.getElementById('admin-modal').classList.add('hidden'); }
+    </script>
+</body>
+</html>

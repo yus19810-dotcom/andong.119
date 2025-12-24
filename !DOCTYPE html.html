@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>안동소방 마스터 관리 시스템</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap');
+        body { font-family: 'Noto Sans KR', sans-serif; letter-spacing: -0.03em; }
+        .tab-active { border-bottom: 4px solid #1e293b; color: #1e293b; }
+        input, select { border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px; font-size: 14px; outline: none; transition: all 0.2s; }
+        input:focus { border-color: #3b82f6; ring: 2px ring-blue-100; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen flex flex-col overflow-hidden">
+
+    <div id="admin-login" class="fixed inset-0 bg-slate-900 z-[5000] flex items-center justify-center">
+        <div class="bg-white p-10 rounded-2xl shadow-2xl w-96 text-center">
+            <div class="mb-6">
+                <div class="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
+                    <span class="text-white text-3xl font-black">A</span>
+                </div>
+                <h1 class="text-2xl font-black text-slate-800 uppercase tracking-tighter">Master Admin</h1>
+                <p class="text-sm text-slate-400 font-bold">인사관리 및 전체 지령 통제</p>
+            </div>
+            <input type="text" id="m-id" placeholder="관리자 ID" class="w-full mb-3 font-bold bg-slate-50">
+            <input type="password" id="m-pw" placeholder="암호" class="w-full mb-8 font-bold bg-slate-50">
+            <button onclick="masterLogin()" class="w-full bg-slate-900 text-white p-4 rounded-xl font-black text-lg hover:bg-black transition-all">관리자 시스템 접속</button>
+        </div>
+    </div>
+
+    <div id="admin-dashboard" class="hidden flex flex-col h-screen">
+        <header class="h-16 bg-white border-b border-slate-200 px-8 flex items-center justify-between shadow-sm">
+            <div class="flex items-center gap-6">
+                <span class="text-xl font-black text-blue-700 tracking-tighter uppercase">Andong Fire Master</span>
+                <nav class="flex gap-8 ml-10 h-16 items-center text-sm font-black text-slate-400">
+                    <button id="tab-u-btn" onclick="showTab('u')" class="tab-active h-full px-2">대원 인사 관리</button>
+                    <button id="tab-l-btn" onclick="showTab('l')" class="h-full px-2">전체 지령 로그</button>
+                </nav>
+            </div>
+            <button onclick="location.reload()" class="text-xs font-bold text-slate-400 hover:text-red-500 underline">안전 로그아웃</button>
+        </header>
+
+        <main class="flex-1 overflow-hidden p-8">
+            <div id="view-u" class="h-full flex flex-col gap-6">
+                <div class="grid grid-cols-12 gap-6 h-full">
+                    <div class="col-span-4 bg-white p-8 rounded-2xl border border-slate-200 shadow-sm">
+                        <h3 class="text-lg font-black mb-6 text-slate-800">신규 대원 등록</h3>
+                        <div class="space-y-4">
+                            <div><label class="block text-xs font-black text-slate-400 mb-1 uppercase">1) 성명</label>
+                                <input id="u-name" type="text" class="w-full font-bold" placeholder="홍길동"></div>
+                            <div><label class="block text-xs font-black text-slate-400 mb-1 uppercase">2) 사번 (ID)</label>
+                                <input id="u-id" type="text" class="w-full font-bold" placeholder="2025-001"></div>
+                            <div><label class="block text-xs font-black text-slate-400 mb-1 uppercase">3) 소속 부서</label>
+                                <select id="u-dept" class="w-full font-bold bg-slate-50">
+                                    <option value="상황실">상황실 (관제 권한)</option>
+                                    <option value="진압대">진압대</option>
+                                    <option value="구조대">구조대</option>
+                                    <option value="구급대">구급대</option>
+                                    <option value="특수구조단">특수구조단</option>
+                                    <option value="소방항공대">소방항공대</option>
+                                </select></div>
+                            <div><label class="block text-xs font-black text-slate-400 mb-1 uppercase">4) 비밀번호</label>
+                                <input id="u-pw" type="text" class="w-full font-bold" placeholder="접속 비밀번호"></div>
+                            <button onclick="addUser()" class="w-full bg-blue-600 text-white py-4 rounded-xl font-black text-base shadow-lg hover:bg-blue-700 mt-4 transition-all">서버 데이터 등록</button>
+                        </div>
+                    </div>
+
+                    <div class="col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden">
+                        <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                            <h3 class="font-black text-slate-800 uppercase italic">Registered Personnel</h3>
+                            <span id="user-count" class="text-xs font-bold bg-slate-100 px-3 py-1 rounded-full text-slate-500">대원 0명</span>
+                        </div>
+                        <div class="flex-1 overflow-y-auto text-sm">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="bg-slate-50 text-[11px] font-black text-slate-400 uppercase sticky top-0">
+                                    <tr><th class="p-4">부서</th><th class="p-4">성명</th><th class="p-4">사번</th><th class="p-4">비밀번호</th><th class="p-4">관리</th></tr>
+                                </thead>
+                                <tbody id="u-list-body" class="font-bold"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-l" class="hidden h-full flex flex-col bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-6 border-b border-slate-100 bg-slate-50">
+                    <h3 class="font-black text-slate-800 font-black">전체 지령 히스토리</h3>
+                </div>
+                <div class="flex-1 overflow-y-auto">
+                    <table class="w-full text-left">
+                        <thead class="text-[11px] font-black text-slate-400 uppercase border-b bg-slate-50 sticky top-0">
+                            <tr>
+                                <th class="p-4 text-center">번호</th><th class="p-4">위치</th><th class="p-4">종별</th>
+                                <th class="p-4">접수/처리자</th><th class="p-4 text-center">상태</th><th class="p-4 text-center">액션</th>
+                            </tr>
+                        </thead>
+                        <tbody id="l-list-body" class="text-xs font-medium"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="modal" class="fixed inset-0 bg-black/80 hidden z-[6000] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-2xl rounded-3xl overflow-hidden shadow-2xl animate-in zoom-in duration-200">
+            <div class="bg-slate-900 p-5 text-white flex justify-between items-center">
+                <h2 class="font-black italic">DISPATCH DETAILS (13 ITEMS)</h2>
+                <button onclick="closeModal()" class="text-3xl font-bold hover:text-red-500">&times;</button>
+            </div>
+            <div id="modal-body" class="p-8 grid grid-cols-2 gap-x-6 gap-y-4 text-sm font-bold max-h-[70vh] overflow-y-auto">
+                </div>
+            <div class="p-4 bg-slate-50 border-t flex justify-end">
+                <button onclick="closeModal()" class="bg-slate-900 text-white px-8 py-3 rounded-xl font-bold">확인 완료</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 파이어베이스 주소 설정
+        var firebaseConfig = { databaseURL: "https://andong-fire-shared-default-rtdb.firebaseio.com" };
+        firebase.initializeApp(firebaseConfig);
+        var db = firebase.database();
+
+        // 관리자 로그인 (admin / 119)
+        function masterLogin() {
+            const id = document.getElementById('m-id').value;
+            const pw = document.getElementById('m-pw').value;
+            if(id === 'admin' && pw === '119') {
+                document.getElementById('admin-login').classList.add('hidden');
+                document.getElementById('admin-dashboard').classList.remove('hidden');
+                startSync();
+            } else { alert("관리자 계정 정보가 틀립니다."); }
+        }
+
+        function showTab(tab) {
+            document.getElementById('view-u').classList.toggle('hidden', tab !== 'u');
+            document.getElementById('view-l').classList.toggle('hidden', tab !== 'l');
+            document.getElementById('tab-u-btn').classList.toggle('tab-active', tab === 'u');
+            document.getElementById('tab-l-btn').classList.toggle('tab-active', tab === 'l');
+        }
+
+        // 사원 추가 (에러 메시지 강화)
+        function addUser() {
+            const name = document.getElementById('u-name').value.trim();
+            const id = document.getElementById('u-id').value.trim();
+            const dept = document.getElementById('u-dept').value;
+            const pw = document.getElementById('u-pw').value.trim();
+
+            if(!name || !id || !pw) return alert("전부 입력하세요.");
+
+            // 서버 전송
+            db.ref('users/' + id).set({ name, id, dept, pw })
+            .then(() => {
+                alert(name + " 대원 등록 성공!");
+                document.getElementById('u-name').value = '';
+                document.getElementById('u-id').value = '';
+                document.getElementById('u-pw').value = '';
+            })
+            .catch(error => {
+                console.error(error);
+                alert("서버 저장 실패: " + error.message + "\nFirebase의 Rules(규칙) 탭에서 .write: true 인지 확인하십시오.");
+            });
+        }
+
+        // 실시간 동기화 시작
+        function startSync() {
+            // 사용자 목록 동기화
+            db.ref('users').on('value', snap => {
+                const data = snap.val();
+                const list = data ? Object.values(data) : [];
+                document.getElementById('user-count').innerText = `대원 ${list.length}명`;
+                document.getElementById('u-list-body').innerHTML = list.map(u => `
+                    <tr class="border-b border-slate-50 hover:bg-slate-50">
+                        <td class="p-4"><span class="px-2 py-1 rounded text-[10px] bg-slate-100 text-slate-500 font-black">${u.dept}</span></td>
+                        <td class="p-4 font-black text-slate-800">${u.name}</td>
+                        <td class="p-4 text-slate-400 tabular-nums">${u.id}</td>
+                        <td class="p-4 text-slate-300 font-normal">${u.pw}</td>
+                        <td class="p-4"><button onclick="deleteUser('${u.id}')" class="text-red-400 hover:text-red-600">삭제</button></td>
+                    </tr>
+                `).join('');
+            });
+
+            // 지령 내역 동기화
+            db.ref('dispatches').on('value', snap => {
+                const data = snap.val();
+                const list = data ? Object.values(data).sort((a,b) => b.id - a.id) : [];
+                document.getElementById('l-list-body').innerHTML = list.map(d => `
+                    <tr class="border-b border-slate-50 hover:bg-slate-50">
+                        <td class="p-4 font-black text-center">#${d.n1}</td>
+                        <td class="p-4 font-bold text-slate-800">${d.n11}</td>
+                        <td class="p-4 font-bold text-blue-600">${d.n5_1}</td>
+                        <td class="p-4 text-[11px]">
+                            <div class="text-slate-400 font-medium italic">접수: ${d.n6 || '-'}</div>
+                            <div class="text-slate-900 font-black">처리: ${d.responderName || '대기'}</div>
+                        </td>
+                        <td class="p-4 text-center">
+                            <span class="px-2 py-1 rounded-full text-[10px] font-black ${d.status==='상황종료'?'bg-slate-200 text-slate-500':'bg-red-500 text-white animate-pulse'}">${d.status}</span>
+                        </td>
+                        <td class="p-4 text-center">
+                            <button onclick='viewDetail("${d.id}")' class="bg-slate-900 text-white px-3 py-1.5 rounded-lg text-[10px] font-black hover:bg-blue-600 transition-colors">상세보기</button>
+                        </td>
+                    </tr>
+                `).join('');
+            });
+        }
+
+        function deleteUser(id) {
+            if(confirm("해당 대원을 서버에서 삭제할까요?")) {
+                db.ref('users/' + id).remove();
+            }
+        }
+
+        function viewDetail(dispatchId) {
+            db.ref('dispatches/' + dispatchId).once('value', snap => {
+                const d = snap.val();
+                const labels = {
+                    n1: "1. 연번", n2: "2. 구분", n3: "3. 접수일시", n4: "4. 지령일시",
+                    n5_1: "5. 종별", n5_2: "분류", n6: "6. 접수자", n7: "7. 구조분류",
+                    n8: "8. 환자정보", n9: "9. 신고자", n10: "10. 연락처", n11: "11. 위치",
+                    n12: "12. 지시사항", n13: "13. 신고내용"
+                };
+                let html = "";
+                for(let key in labels) {
+                    html += `<div class="border-b pb-2">
+                                <div class="text-[10px] text-blue-500 font-black mb-1 uppercase">${labels[key]}</div>
+                                <div class="text-slate-900 text-base leading-tight">${d[key] || '-'}</div>
+                             </div>`;
+                }
+                document.getElementById('modal-body').innerHTML = html;
+                document.getElementById('modal').classList.remove('hidden');
+            });
+        }
+
+        function closeModal() { document.getElementById('modal').classList.add('hidden'); }
+    </script>
+</body>
+</html>
